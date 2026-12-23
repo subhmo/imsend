@@ -23,7 +23,7 @@ async function getRequestOrigin(): Promise<string> {
   const hdrs = await headers();
   const host = hdrs.get("x-forwarded-host") ?? hdrs.get("host");
   if (!host) {
-    return "https://ims.subhmondal.com";
+    return "https://imsend.subhmondal.com";
   }
   const protoHeader = hdrs.get("x-forwarded-proto");
   const isLocal =

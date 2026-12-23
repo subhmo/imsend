@@ -12,7 +12,7 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
     host.startsWith("127.0.0.1") ||
     host.startsWith("[::1]");
   const protocol = hdrs.get("x-forwarded-proto") ?? (isLocal ? "http" : "https");
-  const origin = host ? `${protocol}://${host}` : "https://ims.subhmondal.com";
+  const origin = host ? `${protocol}://${host}` : "https://imsend.subhmondal.com";
 
   return {
     rules: [

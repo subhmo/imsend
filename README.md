@@ -49,14 +49,14 @@ flowchart TD
 Multipart upload:
 
 ```bash
-curl -X POST https://ims.subhmondal.com/api/v1/upload \
+curl -X POST https://imsend.subhmondal.com/api/v1/upload \
   -F "file=@image.png"
 ```
 
 Raw binary upload:
 
 ```bash
-curl -X POST https://ims.subhmondal.com/api/v1/upload \
+curl -X POST https://imsend.subhmondal.com/api/v1/upload \
   -H "Content-Type: image/png" \
   --data-binary "@image.png"
 ```
@@ -66,7 +66,7 @@ Example response (`201 Created`):
 ```json
 {
   "id": "2db9eca1b2c3d4e5f67890",
-  "url": "https://ims.subhmondal.com/i/2db9eca1b2c3d4e5f67890",
+  "url": "https://imsend.subhmondal.com/i/2db9eca1b2c3d4e5f67890",
   "mime": "image/png",
   "size": 142810,
   "expires_at": "2026-12-24T13:00:00.000Z"
