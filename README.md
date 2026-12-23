@@ -75,7 +75,11 @@ Example response (`201 Created`):
 
 `GET /i/<id>` and `HEAD /i/<id>` return the image inline while valid, `404` if missing or malformed, and `410` once expired.
 
-## Deploying to Cloudflare Workers
+## Setup
+
+You can run imsend in three ways. Cloudflare Workers is recommended because uploads stay inside Cloudflare's network, the 10 MB limit works cleanly, rate limiting is native, and expired files are deleted automatically.
+
+### 1. Cloudflare Workers (recommended)
 
 1. Create a private R2 bucket named `imsend`:
 
@@ -83,15 +87,61 @@ Example response (`201 Created`):
    npx wrangler r2 bucket create imsend
    ```
 
-   Keep `r2.dev` off and don't bind a public domain directly to the bucket. Point your custom domain to the Worker instead.
+   Keep `r2.dev` public access turned off and don't attach a public domain directly to the bucket. Point your custom domain to the Worker instead.
 
-2. In Cloudflare under **R2 > imsend > Settings > Object lifecycle rules**, add a rule to delete objects after 1 day.
+2. In the Cloudflare dashboard, go to **R2 > imsend > Settings > Object lifecycle rules** and add a rule to delete objects after **1 day** as a backup safety net.
 
-3. Build and deploy:
+3. You don't need to add any `.env` variables or S3 keys on Cloudflare Workers. `wrangler.jsonc` binds `BUCKET` (`imsend`), `UPLOAD_LIMITER` (15 requests / 60s), `ASSETS`, and the `*/10 * * * *` cron trigger natively.
+
+4. Deploy either from GitHub (Cloudflare Workers Builds runs `pnpm run build` then `npx wrangler deploy`) or locally:
 
    ```bash
    pnpm deploy
    ```
+
+5. Attach your custom domain (for example `imsend.subhmondal.com`) under **Workers & Pages > imsend > Settings > Domains & Routes**.
+
+### 2. Docker (local hosting)
+
+Docker runs the built Worker inside `wrangler dev` on `http://localhost:1234`.
+
+1. Copy `.env.example` to `.env`:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   - Leave `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` blank to use local persistent R2 storage in a Docker volume.
+   - Fill in `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `CLOUDFLARE_ACCOUNT_ID`, and `R2_ENDPOINT` to read and write against your real R2 bucket via SigV4 (`src/lib/r2-client.ts`).
+
+2. Build and start the container:
+
+   ```bash
+   docker compose up -d --build
+   ```
+
+3. Open `http://localhost:1234`. To stop, run `docker compose down` (or `docker compose down -v` to also clear local R2 state).
+
+### 3. Vercel
+
+By default, the API routes use Cloudflare's native runtime context (`getCloudflareContext()`), `env.BUCKET`, and `env.UPLOAD_LIMITER`, so deploying the unmodified Worker build directly to Vercel will fail on `/api/v1/upload` and `/i/[id]`.
+
+If you want to host the frontend and API on Vercel instead:
+
+1. Import `github.com/subhmo/imsend` in Vercel and select the **Next.js** framework preset.
+2. Add these environment variables in Vercel project settings:
+
+   ```text
+   R2_ACCESS_KEY_ID=...
+   R2_SECRET_ACCESS_KEY=...
+   R2_BUCKET_NAME=imsend
+   CLOUDFLARE_ACCOUNT_ID=...
+   R2_ENDPOINT=https://<account_id>.r2.cloudflarestorage.com
+   ```
+
+3. Update `src/app/api/v1/upload/route.ts` and `src/app/i/[id]/route.ts` to skip `getCloudflareContext()` when running on Node and pass `process.env` into `createImageStore()` (plus a Node rate limiter fallback).
+4. Keep in mind Vercel Serverless Functions cap request bodies at **4.5 MB** (lower than the 10 MB Cloudflare Worker limit) and do not run `custom-worker.ts`'s `*/10 * * * *` cron cleanup, so rely on the R2 1-day Object Lifecycle Rule for physical deletion.
+5. Set your Vercel function region close to your users (for example `bom1` or `sin1`) to avoid routing uploads across regions.
 
 ## Local development
 
